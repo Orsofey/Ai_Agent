@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Andrey Coach</title>
+<style>
+  :root {
+    --bg: #0f1626; --bg2: #18233d; --line: rgba(255, 255, 255, .09); --text: #f4f6fb; --muted: rgba(244, 246, 251, .6);
+    --accent: #ffcf3f; --red: #ff5d5d; --green: #3ecf8e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: var(--text); user-select: none; cursor: default;
+    background: radial-gradient(120% 140% at 0% 100%, #1d2c52 0%, var(--bg) 60%);
+    font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  .card { position: absolute; inset: 0; display: grid; grid-template-columns: 150px 1fr; border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden; }
+  .card[data-mood="angry"] { box-shadow: inset 0 0 0 2px rgba(255, 93, 93, .55); }
+  .card[data-mood="cheer"] { box-shadow: inset 0 0 0 2px rgba(62, 207, 142, .5); }
+  .stage { position: relative; display: grid; place-items: end center; padding: 4px 0 0 4px; }
+  .stage::before { content: ""; position: absolute; left: 16px; right: 6px; bottom: 6px; height: 46px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255, 207, 63, .16), transparent); }
+  #art { width: 158px; height: 174px; position: relative; margin-left: 4px; }
+  .side { display: flex; flex-direction: column; min-width: 0; padding: 14px 14px 12px 4px; gap: 8px; }
+  .head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .head b { color: var(--text); font-weight: 650; letter-spacing: .2px; }
+  .chip { padding: 2px 8px; border-radius: 99px; background: rgba(255, 255, 255, .08); font-variant-numeric: tabular-nums;
+    color: var(--text); font-weight: 600; }
+  .chip svg { vertical-align: -2px; margin-right: 4px; }
+    .work .pause, .break .clock { display: none; }
+    .chip.work { background: rgba(255, 93, 93, .18); }
+  .chip.break { background: rgba(62, 207, 142, .18); }
+  .x { margin-left: auto; flex: none; width: 22px; height: 22px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 16px;
+    line-height: 1; cursor: pointer; }
+  .x:hover { background: rgba(255, 255, 255, .1); color: var(--text); }
+  .bubble { position: relative; flex: 1; background: #fff; color: #172036; border-radius: 14px; padding: 11px 13px;
+    font-size: 15px; font-weight: 560; line-height: 1.35; display: flex; align-items: center; min-height: 0; overflow: hidden; }
+  .bubble::before { content: ""; position: absolute; left: -9px; bottom: 26px; border: 9px solid transparent; border-left: 0;
+    border-right-color: #fff; }
+  .card[data-mood="angry"] .bubble { background: #fff1f1; } .card[data-mood="angry"] .bubble::before { border-right-color: #fff1f1; }
+  .card[data-mood="cheer"] .bubble { background: #effcf5; } .card[data-mood="cheer"] .bubble::before { border-right-color: #effcf5; }
+  #text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .actions button { border: 0; border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 12.5px; white-space: nowrap; font-weight: 600; cursor: pointer;
+    background: rgba(255, 255, 255, .1); color: var(--text); }
+  .actions button:first-child { background: var(--accent); color: #1b2440; }
+  .actions button:hover { filter: brightness(1.1); }
+  .goals { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card.enter { animation: enter .45s cubic-bezier(.2, .9, .3, 1.3); }
+  .bubble.enter { animation: pop .4s .1s cubic-bezier(.2, .9, .3, 1.4) both; }
+  @keyframes enter { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .card.enter, .bubble.enter { animation: none; } }
+</style>
+</head>
+<body>
+<div class="card" id="card" data-mood="idle">
+  <div class="stage"><div id="art"></div></div>
+  <div class="side">
+    <div class="head"><b id="who">Наставник</b><span class="chip" id="pomo" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="14" height="14"><circle cx="12" cy="12" r="9"/><path class="clock" d="M12 7v5l3 2"/><path class="pause" d="M9 9v6m6-6v6"/></svg><span id="remaining"></span></span><button class="x" id="close" title="Скрыть">×</button></div>
+    <div class="bubble" id="bubble"><span id="text">Я рядом. Цели на день — и вперёд.</span></div>
+    <div class="actions" id="actions"></div>
+    <div class="goals" id="goals"></div>
+  </div>
+</div>
+<script src="/static/coach_art.js?v={{ version }}"></script>
+<script>
+(() => {
+  'use strict';
+  const token = new URLSearchParams(location.hash.slice(1)).get('token') || '';
+  const $ = id => document.getElementById(id);
+  let character = '', pomodoro = null, audio = null;
+
+  function api(path, body) {
+    return fetch('/api/' + path, {
+      method: body ? 'POST' : 'GET',
+      headers: { 'X-Agent-Token': token, 'X-Device-ID': 'desktop', 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(r => r.json());
+  }
+
+  // Щелчок плётки — короткий шум с резким спадом (без файлов).
+  function crack() {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const length = audio.sampleRate * 0.12, buffer = audio.createBuffer(1, length, audio.sampleRate), data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 6);
+      const source = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
+      filter.type = 'highpass'; filter.frequency.value = 1400; gain.gain.value = 0.55;
+      source.buffer = buffer; source.connect(filter).connect(gain).connect(audio.destination); source.start();
+    } catch (_) { /* звук не обязателен */ }
+  }
+
+  function show(d) {
+    if (!d) return;
+    if (d.character !== character) {
+      character = d.character;
+      CoachArt.mount($('art'), character, d.mood);
+      $('who').textContent = CoachArt.names[character] || 'Наставник';
+    } else {
+      CoachArt.mood($('art'), d.mood);
+    }
+    $('card').dataset.mood = d.mood;
+    $('text').textContent = d.text || '';
+    for (const el of [$('card'), $('bubble')]) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
+    $('actions').replaceChildren(...(d.actions || []).map(a => {
+      const b = document.createElement('button');
+      b.textContent = a.label;
+      b.onclick = () => api('coach/action', { id: a.id }).then(r => { if (r && r.text && a.id !== 'goals') $('text').textContent = r.text; });
+      return b;
+    }));
+    if (d.mood === 'whip' && character === 'trainer') { crack(); setTimeout(crack, 1500); }
+  }
+
+  function paintState(s) {
+    const n = s.numbers || {};
+    $('goals').textContent = n.total ? `Цели: ${n.done} из ${n.total}` + (n.left ? ` · дальше «${n.goal}»` : ' · всё сделано') : '';
+    pomodoro = s.pomodoro ? { ...s.pomodoro, at: Date.now() } : null;
+    tick();
+  }
+
+  function tick() {
+    const chip = $('pomo');
+    if (!pomodoro) { chip.hidden = true; return; }
+    const left = Math.max(0, pomodoro.left - Math.floor((Date.now() - pomodoro.at) / 1000));
+    chip.hidden = false;
+    chip.className = 'chip ' + (pomodoro.phase === 'work' ? 'work' : 'break');
+    chip.title = pomodoro.phase === 'work' ? 'Работа' : 'Перерыв';
+    $('remaining').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+  }
+  setInterval(tick, 1000);
+
+  function refresh() { api('coach').then(s => { if (s && s.success) { paintState(s); if (!character) show(s.last || { character: s.character, mood: 'idle', text: '' }); } }).catch(() => {}); }
+
+  $('close').onclick = () => api('coach/action', { id: 'close' });
+  document.body.addEventListener('mouseenter', () => api('coach/action', { id: 'keep' }).catch(() => {}));
+  document.body.addEventListener('mouseleave', () => api('coach/action', { id: 'release' }).catch(() => {}));
+
+  function connect() {
+    const source = new EventSource('/api/events?token=' + encodeURIComponent(token));
+    source.onmessage = e => {
+      let d;
+      try { d = JSON.parse(e.data); } catch (_) { return; }
+      if (d.type === 'coach') { show(d); refresh(); }
+      else if (d.type === 'coach_state' || (d.type === 'settings' )) refresh();
+    };
+  }
+  refresh();
+  connect();
+})();
+</script>
+</body>
+</html>

@@ -523,8 +523,7 @@ class Bubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.8),
         decoration: BoxDecoration(
-          gradient: mine ? LinearGradient(colors: [palette.accent, palette.accent2]) : null,
-          color: mine ? null : palette.surface,
+          color: mine ? palette.accent : palette.surface,
           border: mine ? null : Border.all(color: palette.border),
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18), topRight: const Radius.circular(18),
